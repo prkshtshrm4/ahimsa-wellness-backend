@@ -53,3 +53,13 @@ Packages accept `serviceIds` (up to 50 unique existing service IDs). The API sto
 There are 13 treatment entries, first consultation, next OPD treatment, and 7 packages. Shirodhara and Herbal Plaster retain both printed rates without invented variant names. First consultation shows the printed introductory offer with confirmation required. Unknown durations/capacities on new records use internal placeholders (30 minutes/1 appointment) and `enquiryOnly: true`; those values are not advertised or bookable. Confirm real scheduling values in Admin, resolve the printed rate label, then turn off Contact to book. Existing matched service scheduling values are retained. Package inclusions follow the brochure only; no unprinted therapy membership is inferred.
 
 Printed daily treatment hours: 08:00–13:00 and 16:00–19:00. Consultation category: 11:00–13:00 and 17:00–19:00. New bookings and reschedules validate these windows. The centre’s overall opening hours are 08:00–19:00.
+
+## Patient files (`/v1/desk`)
+
+One `Patient` is one file. `Visit`, `Receipt` (money received), `Paper` (photographed pages), `CaseSheet` and `Booking` point to it. Balance = carried-over due + visit charges + unpaid bookings − receipts.
+
+- Entries are struck out (`removed`), never erased. Every entry records who made it.
+- Intake forms are filed automatically. Phone **and** name must match, because families share phones.
+- `linkOldRecords()` runs on each start: it files older case sheets and numbers older patients. It only adds.
+- Access uses the existing staff permissions; see the lists at the top of `src/routes/desk.js`.
+- Tests need Node 22.3+ and run on GitHub for each pull request.

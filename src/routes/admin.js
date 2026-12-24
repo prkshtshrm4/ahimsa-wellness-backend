@@ -13,11 +13,14 @@ import { cancellableUntil } from '../utils/datetime.js';
 import { createOrder, createPaymentLink, keyId } from '../utils/razorpay.js';
 import { ensureInvoiceForBooking, markInvoicePaid } from '../services/invoiceService.js';
 import { serializeService } from './services.js';
+import { findOrStartFile } from '../services/patientFiles.js';
+import { istToday } from '../utils/ist.js';
 import ApiError from '../utils/ApiError.js';
 import { validateVisitDate } from '../services/packageVisits.js';
 import { normalizePhone } from '../utils/phone.js';
 
 const router = Router();
+const escapeRegex = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /* ─── Today / day calendar ─────────────────────────────────────────────── */
 
@@ -26,7 +29,7 @@ router.get(
   authenticate(),
   requireModule('bookings.read'),
   asyncHandler(async (req, res) => {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || istToday();
     const rows = await Booking.find({ date, status: { $ne: 'cancelled' } })
       .sort({ startTime: 1 })
       .lean();
@@ -51,7 +54,7 @@ router.get(
   authenticate(),
   requireModule('reports.read'),
   asyncHandler(async (req, res) => {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || istToday();
     const dayBookings = await Booking.find({ date, status: { $ne: 'cancelled' } }).lean();
 
     const sessionsToday = dayBookings.length;
@@ -78,7 +81,7 @@ router.get(
     let patients;
     if (q) {
       patients = await Patient.find({
-        $or: [{ name: new RegExp(q, 'i') }, { phone: new RegExp(q, 'i') }],
+        $or: [{ name: new RegExp(escapeRegex(q), 'i') }, { phone: new RegExp(escapeRegex(q), 'i') }],
       })
         .limit(12)
         .lean();
@@ -116,7 +119,6 @@ router.post(
     if (!serviceId || !date || !startTime) throw ApiError.validation(['serviceId', 'date', 'startTime']);
     const service = await Service.findById(serviceId);
     if (!service || !service.active || service.packageOnly) throw ApiError.notFound('Service not found.');
-    if (service.enquiryOnly) throw ApiError.conflict('contact_to_book', 'Please call +91 98731 24147 to confirm this treatment and arrange your visit.');
 
     validateVisitDate(service, date, startTime);
 
@@ -126,11 +128,10 @@ router.post(
       patient = await Patient.findById(patientId);
       if (!patient) throw ApiError.notFound('Patient not found.');
     } else if (newPatient?.name && newPatient?.phone) {
-      patient = await Patient.findOneAndUpdate(
-        { phone: newPatient.phone },
-        { $setOnInsert: { name: newPatient.name, phone: newPatient.phone, age: newPatient.age } },
-        { new: true, upsert: true }
-      );
+      // Families share a phone, so the name has to match too.
+      patient = await findOrStartFile({ name: newPatient.name, phone: normalizePhone(newPatient.phone) }, req.auth.staff.name);
+      if (!patient.age && newPatient.age) patient.age = newPatient.age;
+      await patient.save();
     } else {
       throw ApiError.validation(['patientId', 'newPatient']);
     }
@@ -448,7 +449,7 @@ export async function deleteService(req, res) {
     const futureRef = await Booking.exists({
       serviceId: req.params.id,
       status: { $in: CAPACITY_STATUSES },
-      date: { $gte: new Date().toISOString().slice(0, 10) },
+      date: { $gte: istToday() },
     });
     if (futureRef) {
       throw ApiError.conflict('service_in_use', 'Future bookings reference this service — deactivate it instead.');

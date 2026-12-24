@@ -16,6 +16,8 @@ import adminRoutes from './routes/admin.js';
 import intakeRoutes from './routes/intake.js';
 import reviewRoutes from './routes/reviews.js';
 import yogaRegistrationRoutes from './routes/yogaRegistration.js';
+import deskRoutes from './routes/desk.js';
+import { linkOldRecords } from './services/patientFiles.js';
 import webhookRoutes from './routes/webhooks.js';
 
 const app = express();
@@ -34,6 +36,7 @@ app.use(morgan('dev'));
 // Capture raw body so the Razorpay webhook can verify its signature.
 app.use(
   express.json({
+    limit: '1mb', // a signed consent form is larger than the 100 kB default
     verify: (req, _res, buf) => {
       req.rawBody = buf.toString('utf8');
     },
@@ -62,6 +65,7 @@ v1.use(adminRoutes);
 v1.use(intakeRoutes);
 v1.use(reviewRoutes);
 v1.use(yogaRegistrationRoutes);
+v1.use(deskRoutes);
 v1.use(webhookRoutes);
 app.use('/v1', v1);
 
@@ -71,6 +75,9 @@ app.use(errorHandler);
 async function start() {
   try {
     await connectDb();
+    linkOldRecords()
+      .then((n) => console.log(`✓ Patient files: linked ${n.sheets} case sheets, numbered ${n.numbered} patients`))
+      .catch((err) => console.error('Patient file linking failed, will retry on next start:', err.message));
     app.listen(env.port, () => {
       console.log(`✓ Ahimsa API listening on http://localhost:${env.port}`);
       console.log(`  auth mode: ${env.authMode} · razorpay: ${isLive ? 'live' : 'mock'}`);

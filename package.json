@@ -1,7 +1,7 @@
 {
   "name": "ahimsa-backend",
   "version": "1.0.0",
-  "description": "Ahimsa Wellness Centre — Booking & Operations API (MongoDB · Firebase Auth · Razorpay)",
+  "description": "Ahimsa Wellness Centre \u2014 Booking & Operations API (MongoDB \u00b7 Firebase Auth \u00b7 Razorpay)",
   "type": "module",
   "main": "src/server.js",
   "engines": {
@@ -11,7 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/seed.js",
-    "test": "node --test"
+    "test": "node --experimental-test-module-mocks --test"
   },
   "dependencies": {
     "cors": "^2.8.5",

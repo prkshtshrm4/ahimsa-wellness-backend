@@ -149,6 +149,7 @@ test('older records are filed once, and running it again changes nothing', async
 
 test('typing someone else’s number at sign-in does not open their file', async () => {
   const before = await Patient.countDocuments();
+  await as('google-user').get('/me').expect(200); // the app always asks this first
   await as('google-user').post('/auth/session', { name: 'Stranger', phone: '9811111111' }).expect(200);
   assert.equal((await Patient.findOne({ name: 'Asha Rao' })).firebaseUid, undefined);
   assert.equal(await Patient.countDocuments(), before + 1);

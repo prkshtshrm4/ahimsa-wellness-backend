@@ -8,6 +8,8 @@ import Staff from '../models/Staff.js';
 import { nextPatientNo } from '../models/Counter.js';
 import { normalizePhone } from '../utils/phone.js';
 import { sendIntakeAckSms } from '../utils/msg91.js';
+import { fileForCaseSheet } from '../services/patientFiles.js';
+import { istToday } from '../utils/ist.js';
 import ApiError from '../utils/ApiError.js';
 
 const router = Router();
@@ -123,7 +125,7 @@ router.post(
     }
 
     const patientNo = await nextPatientNo();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = istToday();
 
     const sheet = await CaseSheet.create({
       patientNo,
@@ -154,6 +156,9 @@ router.post(
       source: 'qr',
       status: 'submitted',
     });
+
+    // The form is already saved; if filing it fails, the next server start files it.
+    await fileForCaseSheet(sheet).catch((err) => console.error('Could not file intake form:', err.message));
 
     // Fire-and-forget acknowledgement SMS (does not block registration).
     let sms = { skipped: true };

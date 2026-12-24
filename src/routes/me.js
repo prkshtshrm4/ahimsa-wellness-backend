@@ -9,6 +9,7 @@ import { whenIso } from '../utils/datetime.js';
 import { countSlotUsage, endTimeFor } from '../utils/slots.js';
 import { cancellableUntil } from '../utils/datetime.js';
 import { refund } from '../utils/razorpay.js';
+import { istToday } from '../utils/ist.js';
 import ApiError from '../utils/ApiError.js';
 
 const router = Router();
@@ -129,7 +130,7 @@ router.get(
   authenticate(),
   requireModule('schedule.own'),
   asyncHandler(async (req, res) => {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || istToday();
     const rows = await Booking.find({
       therapistId: req.auth.staff._id,
       date,

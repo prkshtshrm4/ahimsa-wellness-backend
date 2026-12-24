@@ -23,8 +23,9 @@ router.post(
     let patient = await Patient.findOne({ firebaseUid: uid });
     const isNewPatient = !patient;
 
-    if (!patient && normalizedPhone) {
-      patient = await Patient.findOne({ phone: normalizedPhone });
+    // Only a number proven by OTP may open an existing file; a typed number could be anyone's.
+    if (!patient && req.auth.claims.phone) {
+      patient = await Patient.findOne({ phone: req.auth.claims.phone });
     }
     if (!patient) {
       patient = new Patient({ firebaseUid: uid });
@@ -32,7 +33,8 @@ router.post(
       patient.firebaseUid = uid;
     }
 
-    patient.name = name || patient.name || req.auth.claims.name || 'Guest';
+    // Keep the name on the medical file; the login may belong to a family member.
+    if (!patient.name || patient.name === 'Guest') patient.name = name || req.auth.claims.name || 'Guest';
     if (email || req.auth.claims.email) patient.email = email || req.auth.claims.email;
     if (normalizedPhone) patient.phone = normalizedPhone;
     await patient.save();
@@ -59,7 +61,7 @@ router.get(
     if (!phone || phone.length < 12) {
       return res.json({ exists: false });
     }
-    const patient = await Patient.findOne({ phone }).select('name firebaseUid').lean();
+    const patient = await Patient.findOne({ phone, firebaseUid: { $type: 'string' } }).select('name firebaseUid').lean();
     if (!patient) return res.json({ exists: false });
     res.json({
       exists: true,
@@ -80,7 +82,7 @@ router.patch(
 
     const taken = await Patient.findOne({
       phone,
-      firebaseUid: { $ne: req.auth.claims.uid },
+      firebaseUid: { $ne: req.auth.claims.uid, $type: 'string' }, // a desk file is not an account
     });
     if (taken) {
       throw ApiError.conflict('phone_in_use', 'This number is linked to another account.');

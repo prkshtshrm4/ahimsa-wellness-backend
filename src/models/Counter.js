@@ -29,4 +29,10 @@ export async function nextPatientNo(year = new Date().getFullYear()) {
   return `AWC-CS-${year}-${String(doc.seq).padStart(4, '0')}`;
 }
 
+/** Patient file numbers: P-0001 */
+export async function nextFileNo() {
+  const doc = await Counter.findByIdAndUpdate('patient-file', { $inc: { seq: 1 } }, { new: true, upsert: true });
+  return `P-${String(doc.seq).padStart(4, '0')}`;
+}
+
 export default Counter;
